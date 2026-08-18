@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constellate — The sky, mapped for one moment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Work+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void: #0A0E27;
+    --void-2: #141A3D;
+    --paper: #EDEBF7;
+    --muted: #8991B8;
+    --gold: #E8B34E;
+    --nebula: #8B5CF6;
+    --line: rgba(237,235,247,0.13);
+    --ease: cubic-bezier(.16,.84,.44,1);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    background:var(--void);
+    color:var(--paper);
+    font-family:'Work Sans',sans-serif;
+    overflow:hidden;
+    position:relative;
+  }
+  ::selection{background:var(--gold);color:var(--void);}
+  a{color:inherit;text-decoration:none;}
+  button{font:inherit;cursor:pointer;}
+  input{font:inherit;}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:3px;}
+
+  .mono{font-family:'Space Mono',monospace;}
+  .serif{font-family:'Cormorant Garamond',serif;}
+
+  #stars{
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    z-index:0;
+  }
+
+  /* ---------- persistent chrome ---------- */
+  .chrome-top{
+    position:fixed;
+    top:0;left:0;right:0;
+    z-index:40;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:30px 44px;
+    pointer-events:none;
+  }
+  .chrome-top > *{pointer-events:auto;}
+  .logo{
+    font-family:'Cormorant Garamond',serif;
+    font-weight:500;
+    font-size:22px;
+    letter-spacing:0.06em;
+    display:flex;
+    align-items:center;
+    gap:9px;
+  }
+  .logo .star{
+    color:var(--gold);
+    font-size:14px;
+    animation:twinkleLogo 2.8s ease-in-out infinite;
+  }
+  @keyframes twinkleLogo{
+    0%,100%{opacity:1;transform:scale(1);}
+    50%{opacity:0.4;transform:scale(0.8);}
+  }
+  .begin-btn{
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.06em;
+    padding:11px 20px;
+    border:1px solid var(--gold);
+    color:var(--gold);
+    border-radius:1px;
+    transition:all .3s var(--ease);
+    background:transparent;
+  }
+  .begin-btn:hover{
+    background:var(--gold);
+    color:var(--void);
+    box-shadow:0 0 26px rgba(232,179,78,0.4);
+  }
+
+  /* ---------- vertical dot nav (signature) ---------- */
+  .dotnav{
+    position:fixed;
+    right:44px;
+    top:50%;
+    transform:translateY(-50%);
+    z-index:40;
+    display:flex;
+    flex-direction:column;
+    gap:26px;
+    align-items:flex-end;
+  }
+  .dotnav-item{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    cursor:pointer;
+    background:none;
+    border:none;
+    padding:4px 0;
+  }
+  .dotnav-label{
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    opacity:0;
+    transform:translateX(6px);
+    transition:opacity .3s var(--ease), transform .3s var(--ease), color .3s var(--ease);
+    white-space:nowrap;
+  }
+  .dotnav-item:hover .dotnav-label{opacity:1;transform:translateX(0);}
+  .dotnav-dot{
+    width:7px;height:7px;
+    border-radius:50%;
+    border:1px solid var(--muted);
+    transition:all .35s var(--ease);
+    flex-shrink:0;
+  }
+  .dotnav-item.active .dotnav-dot{
+    background:var(--gold);
+    border-color:var(--gold);
+    box-shadow:0 0 10px 2px rgba(232,179,78,0.55);
+    transform:scale(1.3);
+  }
+  .dotnav-item.active .dotnav-label{opacity:1;transform:translateX(0);color:var(--paper);}
+  .dotnav-line{
+    position:absolute;
+    right:3px;
+    top:10px;
+    bottom:10px;
+    width:1px;
+    background:var(--line);
+    z-index:-1;
+  }
+
+  .chrome-bottom{
+    position:fixed;
+    bottom:0;left:0;right:0;
+    z-index:40;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:22px 44px;
+    pointer-events:none;
+  }
+  .chrome-bottom > *{pointer-events:auto;}
+  .chrome-bottom span{
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.05em;
+    color:var(--muted);
+  }
+  .chrome-bottom .links{display:flex;gap:22px;}
+  .chrome-bottom .links a{
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    color:var(--muted);
+    transition:color .25s var(--ease);
+  }
+  .chrome-bottom .links a:hover{color:var(--gold);}
+
+  /* ---------- warp overlay ---------- */
+  .warp-overlay{
+    position:fixed;
+    inset:0;
+    z-index:90;
+    pointer-events:none;
+    opacity:0;
+    background:radial-gradient(circle at 50% 50%, rgba(232,179,78,0.85) 0%, rgba(139,92,246,0.35) 32%, transparent 68%);
+  }
+  .warp-overlay.firing{
+    animation:warpFlash .65s var(--ease);
+  }
+  @keyframes warpFlash{
+    0%{opacity:0;transform:scale(0.25);}
+    28%{opacity:0.85;transform:scale(1.3);}
+    100%{opacity:0;transform:scale(2.6);}
+  }
+
+  /* ---------- pages ---------- */
+  main{
+    position:relative;
+    z-index:1;
+    height:100vh;
+    width:100%;
+  }
+  .page{
+    display:none;
+    height:100vh;
+    width:100%;
+    padding:0 44px;
+    align-items:center;
+  }
+  .page.active{display:flex;}
+  .page.leaving{animation:pageLeave .42s var(--ease) forwards;}
+  .page.entering{animation:pageEnter .6s var(--ease) forwards;}
+  @keyframes pageLeave{
+    from{opacity:1;transform:scale(1) translateY(0);filter:blur(0);}
+    to{opacity:0;transform:scale(0.96) translateY(-14px);filter:blur(6px);}
+  }
+  @keyframes pageEnter{
+    from{opacity:0;transform:scale(1.035) translateY(14px);filter:blur(6px);}
+    to{opacity:1;transform:scale(1) translateY(0);filter:blur(0);}
+  }
+  .page-inner{
+    max-width:1180px;
+    margin:0 auto;
+    width:100%;
+  }
+
+  .eyebrow{
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--nebula);
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom:20px;
+  }
+  .eyebrow::before{content:'';width:26px;height:1px;background:var(--nebula);}
+
+  /* ---------- HOME ---------- */
+  #home .page-inner{
+    display:grid;
+    grid-template-columns:1.15fr 0.85fr;
+    gap:40px;
+    align-items:center;
+  }
+  #home .page-inner > *{min-width:0;}
+  h1.hero-title{
+    font-family:'Cormorant Garamond',serif;
+    font-weight:340;
+    font-size:clamp(42px,5.6vw,74px);
+    line-height:1.05;
+    letter-spacing:-0.005em;
+  }
+  h1.hero-title em{
+    font-style:italic;
+    font-weight:500;
+    color:var(--gold);
+  }
+  .hero-sub{
+    font-size:16.5px;
+    line-height:1.7;
+    color:var(--muted);
+    max-width:480px;
+    margin-top:20px;
+  }
+  .hero-actions{
+    display:flex;
+    gap:18px;
+    margin-top:30px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .btn-primary{
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    letter-spacing:0.03em;
+    padding:15px 24px;
+    background:var(--gold);
+    color:var(--void);
+    border:none;
+    border-radius:1px;
+    transition:transform .3s var(--ease), box-shadow .3s var(--ease);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(232,179,78,0.28);}
+  .btn-ghost{
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    color:var(--muted);
+    border-bottom:1px solid var(--line);
+    padding-bottom:2px;
+    transition:color .25s var(--ease), border-color .25s var(--ease);
+  }
+  .btn-ghost:hover{color:var(--paper);border-color:var(--paper);}
+
+  .stat-row{
+    display:flex;
+    gap:0;
+    margin-top:48px;
+    border-top:1px solid var(--line);
+    padding-top:18px;
+  }
+  .stat{flex:1;padding-right:20px;}
+  .stat-num{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;}
+  .stat-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:0.05em;color:var(--muted);text-transform:uppercase;margin-top:4px;}
+
+  /* astrolabe */
+  .astrolabe-wrap{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    perspective:900px;
+  }
+  .astrolabe{
+    width:min(420px, 90%);
+    aspect-ratio:1/1;
+    transition:transform .2s ease-out;
+  }
+  .alabe-spin{
+    transform-origin:center;
+    animation:spin360 150s linear infinite;
+  }
+  @keyframes spin360{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+  .alabe-spin-rev{
+    transform-origin:center;
+    animation:spin360rev 210s linear infinite;
+  }
+  @keyframes spin360rev{from{transform:rotate(360deg);}to{transform:rotate(0deg);}}
+
+  /* ---------- ATLAS ---------- */
+  #atlas .page-inner{padding-top:70px;}
+  .section-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    margin-bottom:44px;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .section-title{
+    font-family:'Cormorant Garamond',serif;
+    font-weight:400;
+    font-size:clamp(30px,3.6vw,44px);
+  }
+  .section-num{font-family:'Space Mono',monospace;font-size:12px;color:var(--muted);}
+
+  .atlas-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+  }
+  .atlas-card{
+    background:var(--void);
+    padding:26px 22px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    transition:background .35s var(--ease);
+    max-height:56vh;
+    overflow:hidden;
+  }
+  .atlas-card:hover{background:var(--void-2);}
+  .atlas-card svg{width:100px;height:100px;margin-bottom:14px;}
+  .atlas-name{font-family:'Cormorant Garamond',serif;font-size:19px;font-weight:500;}
+  .atlas-meta{font-family:'Space Mono',monospace;font-size:10.5px;color:var(--muted);margin-top:6px;}
+  .atlas-mood{font-size:11.5px;color:var(--nebula);margin-top:10px;letter-spacing:0.02em;}
+
+  /* ---------- RITUAL ---------- */
+  #ritual .page-inner{padding-top:70px;}
+  .ritual-flow{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:0;
+    margin-top:10px;
+  }
+  .ritual-step{position:relative;padding-right:30px;}
+  .ritual-step:last-child{padding-right:0;}
+  .step-line{position:absolute;top:8px;left:0;width:100%;height:1px;}
+  .step-line svg{width:100%;height:1px;overflow:visible;}
+  .step-line path{stroke:var(--line);stroke-width:1;stroke-dasharray:4 4;}
+  .step-line path.draw{
+    stroke:var(--gold);
+    stroke-dasharray:400;
+    stroke-dashoffset:400;
+    transition:stroke-dashoffset 1.2s var(--ease);
+  }
+  .step-line path.draw.is-in{stroke-dashoffset:0;}
+  .step-num{font-family:'Space Mono',monospace;font-size:12px;color:var(--gold);display:block;margin-bottom:16px;}
+  .step-title{font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:500;margin-bottom:10px;}
+  .step-desc{font-size:14px;color:var(--muted);line-height:1.65;max-width:300px;}
+
+  .ritual-quote{
+    margin-top:70px;
+    border-top:1px solid var(--line);
+    padding-top:40px;
+    font-family:'Cormorant Garamond',serif;
+    font-style:italic;
+    font-size:clamp(20px,2.4vw,28px);
+    color:var(--paper);
+    max-width:640px;
+  }
+  .ritual-quote span{
+    display:block;
+    margin-top:14px;
+    font-family:'Space Mono',monospace;
+    font-style:normal;
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  /* ---------- BEGIN ---------- */
+  #begin .page-inner{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:60px;
+    align-items:center;
+  }
+  .begin-title{
+    font-family:'Cormorant Garamond',serif;
+    font-weight:340;
+    font-size:clamp(38px,4.6vw,58px);
+    line-height:1.08;
+  }
+  .begin-sub{color:var(--muted);margin-top:14px;font-size:15.5px;max-width:380px;}
+
+  .begin-form{
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+  }
+  .field{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .field label{
+    font-family:'Space Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .field input{
+    background:transparent;
+    border:none;
+    border-bottom:1px solid var(--line);
+    color:var(--paper);
+    font-family:'Cormorant Garamond',serif;
+    font-size:20px;
+    padding:8px 2px;
+    outline:none;
+    transition:border-color .3s var(--ease);
+  }
+  .field input:focus{border-color:var(--gold);}
+  .field input::placeholder{color:var(--muted);font-style:italic;}
+  .generate-btn{
+    align-self:flex-start;
+    margin-top:6px;
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    padding:15px 26px;
+    background:var(--gold);
+    color:var(--void);
+    border:none;
+    border-radius:1px;
+    transition:transform .3s var(--ease), box-shadow .3s var(--ease);
+  }
+  .generate-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(232,179,78,0.28);}
+  .reading-output{
+    margin-top:18px;
+    font-family:'Cormorant Garamond',serif;
+    font-style:italic;
+    font-size:19px;
+    color:var(--gold);
+    min-height:1.6em;
+    max-width:420px;
+    line-height:1.5;
+  }
+
+  @media (max-width:900px){
+    .chrome-top, .chrome-bottom{padding:22px 24px;}
+    .page{padding:0 24px;}
+    #home .page-inner, #begin .page-inner{grid-template-columns:1fr;}
+    .astrolabe-wrap{order:-1;margin-bottom:10px;}
+    .astrolabe{width:220px;}
+    .atlas-grid{grid-template-columns:1fr 1fr;}
+    .ritual-flow{grid-template-columns:1fr;gap:34px;}
+    .ritual-step{padding-right:0;}
+    .step-line{display:none;}
+    .dotnav{right:20px;gap:18px;}
+    .dotnav-label{display:none;}
+    .stat-row{flex-wrap:wrap;gap:16px;}
+    .stat{min-width:40%;border-right:none;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+<div class="warp-overlay" id="warpOverlay"></div>
+
+<div class="chrome-top">
+  <div class="logo"><span class="star">✦</span>CONSTELLATE</div>
+  <button class="begin-btn" data-goto="begin">Begin your chart</button>
+</div>
+
+<nav class="dotnav" id="dotnav">
+  <div class="dotnav-line"></div>
+  <button class="dotnav-item active" data-goto="home"><span class="dotnav-label">Home</span><span class="dotnav-dot"></span></button>
+  <button class="dotnav-item" data-goto="atlas"><span class="dotnav-label">Atlas</span><span class="dotnav-dot"></span></button>
+  <button class="dotnav-item" data-goto="ritual"><span class="dotnav-label">Ritual</span><span class="dotnav-dot"></span></button>
+  <button class="dotnav-item" data-goto="begin"><span class="dotnav-label">Begin</span><span class="dotnav-dot"></span></button>
+</nav>
+
+<main>
+
+  <!-- HOME -->
+  <section class="page active" id="home">
+    <div class="page-inner">
+      <div>
+        <div class="eyebrow">AI CELESTIAL CARTOGRAPHY</div>
+        <h1 class="hero-title">The sky, mapped<br>for <em>one exact moment.</em></h1>
+        <p class="hero-sub">Give Constellate a date, a time, and a place. Its AI plots the real sky above that moment and turns it into a chart worth keeping.</p>
+        <div class="hero-actions">
+          <button class="btn-primary" data-goto="begin">Chart your sky →</button>
+          <button class="btn-ghost" data-goto="atlas" style="background:none;border-left:none;border-right:none;border-top:none;">Explore the atlas</button>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><div class="stat-num" id="statSkies">0</div><div class="stat-label">Skies charted</div></div>
+          <div class="stat"><div class="stat-num" id="statCountries">0</div><div class="stat-label">Countries reached</div></div>
+          <div class="stat"><div class="stat-num" id="statTime">0s</div><div class="stat-label">Avg. chart time</div></div>
+        </div>
+      </div>
+      <div class="astrolabe-wrap">
+        <div class="astrolabe" id="astrolabe">
+          <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="200" cy="200" r="188" fill="none" stroke="#8991B8" stroke-opacity="0.25" stroke-width="1"/>
+            <circle cx="200" cy="200" r="150" fill="none" stroke="#8991B8" stroke-opacity="0.2" stroke-width="1"/>
+            <circle cx="200" cy="200" r="112" fill="none" stroke="#8991B8" stroke-opacity="0.16" stroke-width="1"/>
+            <g class="alabe-spin-rev">
+              <g id="spokes" stroke="#8991B8" stroke-opacity="0.18" stroke-width="1"></g>
+            </g>
+            <g class="alabe-spin" id="starPoints"></g>
+            <circle cx="200" cy="200" r="3" fill="#E8B34E"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ATLAS -->
+  <section class="page" id="atlas">
+    <div class="page-inner">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:14px;">A FEW RECENT CHARTS</div>
+          <div class="section-title">The Atlas</div>
+        </div>
+        <div class="section-num mono">4 CHARTS SHOWN</div>
+      </div>
+      <div class="atlas-grid" id="atlasGrid"></div>
+    </div>
+  </section>
+
+  <!-- RITUAL -->
+  <section class="page" id="ritual">
+    <div class="page-inner">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:14px;">FROM MOMENT TO CHART</div>
+          <div class="section-title">How a chart is drawn</div>
+        </div>
+        <div class="section-num mono">3 STEPS</div>
+      </div>
+      <div class="ritual-flow">
+        <div class="ritual-step">
+          <div class="step-line"><svg preserveAspectRatio="none" viewBox="0 0 100 1"><path class="draw" d="M0,0.5 L100,0.5"/></svg></div>
+          <span class="step-num">01</span>
+          <div class="step-title">Enter your moment</div>
+          <div class="step-desc">A date, a time, a place — the three coordinates Constellate needs to find your sky.</div>
+        </div>
+        <div class="ritual-step">
+          <div class="step-line"><svg preserveAspectRatio="none" viewBox="0 0 100 1"><path class="draw" d="M0,0.5 L100,0.5"/></svg></div>
+          <span class="step-num">02</span>
+          <div class="step-title">AI plots the sky</div>
+          <div class="step-desc">Real astronomical positions are calculated, then interpreted into a chart that's actually yours.</div>
+        </div>
+        <div class="ritual-step">
+          <span class="step-num">03</span>
+          <div class="step-title">Receive your chart</div>
+          <div class="step-desc">A high-resolution star wheel, ready to print, frame, or keep somewhere quiet.</div>
+        </div>
+      </div>
+      <div class="ritual-quote">
+        "I've framed a lot of things. Nothing has felt as exactly mine as this."
+        <span>— EARLY ACCESS MEMBER</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEGIN -->
+  <section class="page" id="begin">
+    <div class="page-inner">
+      <div>
+        <div class="eyebrow">THREE DETAILS. ONE SKY.</div>
+        <h2 class="begin-title">Begin your chart.</h2>
+        <p class="begin-sub">No account needed for a preview — just enough to see what your sky looks like.</p>
+      </div>
+      <div class="begin-form">
+        <div class="field">
+          <label for="fName">Name</label>
+          <input id="fName" type="text" placeholder="Your name" value="Amara">
+        </div>
+        <div class="field">
+          <label for="fDate">Date of birth</label>
+          <input id="fDate" type="text" placeholder="e.g. 14 March 1998">
+        </div>
+        <div class="field">
+          <label for="fPlace">Place</label>
+          <input id="fPlace" type="text" placeholder="City, country">
+        </div>
+        <button class="generate-btn" id="generateBtn">Generate my chart →</button>
+        <div class="reading-output" id="readingOutput"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="chrome-bottom">
+  <span class="mono">© 2026 CONSTELLATE</span>
+  <div class="links">
+    <a href="#">Studio</a>
+    <a href="#">Atlas</a>
+    <a href="#">Contact</a>
+  </div>
+</div>
+
+<script>
+  /* ---------------- starfield + shooting stars ---------------- */
+  const canvas = document.getElementById('stars');
+  const ctx = canvas.getContext('2d');
+  let W, H, stars = [], shooters = [];
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function initStars(){
+    stars = [];
+    const count = Math.floor((W*H)/9000);
+    for(let i=0;i<count;i++){
+      stars.push({
+        x: Math.random()*W,
+        y: Math.random()*H,
+        r: 0.5 + Math.random()*1.3,
+        depth: 0.3 + Math.random()*0.7,
+        phase: Math.random()*Math.PI*2,
+        speed: 0.6 + Math.random()*1.1,
+        gold: Math.random() < 0.12
+      });
+    }
+  }
+  initStars();
+  window.addEventListener('resize', initStars);
+
+  let mouse = {x: 0, y: 0};
+  window.addEventListener('mousemove', (e)=>{
+    mouse.x = (e.clientX / W - 0.5) * 2;
+    mouse.y = (e.clientY / H - 0.5) * 2;
+  });
+
+  function maybeSpawnShooter(){
+    if(reduceMotion) return;
+    if(Math.random() < 0.006 && shooters.length < 2){
+      const startX = Math.random()*W*0.6 + W*0.2;
+      shooters.push({
+        x:startX, y: -10,
+        vx: -2.2 - Math.random()*1.5,
+        vy: 3.4 + Math.random()*1.8,
+        life: 1
+      });
+    }
+  }
+
+  let t = 0;
+  function draw(){
+    t += 0.016;
+    ctx.clearRect(0,0,W,H);
+
+    for(const s of stars){
+      const flicker = reduceMotion ? 0.8 : 0.55 + Math.sin(t*s.speed + s.phase)*0.45;
+      const px = s.x + mouse.x * 10 * s.depth;
+      const py = s.y + mouse.y * 10 * s.depth;
+      ctx.beginPath();
+      ctx.arc(px, py, s.r, 0, Math.PI*2);
+      ctx.fillStyle = s.gold
+        ? `rgba(232,179,78,${0.5*flicker})`
+        : `rgba(237,235,247,${0.65*flicker})`;
+      ctx.fill();
+    }
+
+    maybeSpawnShooter();
+    for(let i=shooters.length-1;i>=0;i--){
+      const sh = shooters[i];
+      sh.x += sh.vx*4;
+      sh.y += sh.vy*4;
+      sh.life -= 0.02;
+      if(sh.life <= 0 || sh.y > H+20 || sh.x < -20){
+        shooters.splice(i,1);
+        continue;
+      }
+      const grad = ctx.createLinearGradient(sh.x, sh.y, sh.x - sh.vx*14, sh.y - sh.vy*14);
+      grad.addColorStop(0, `rgba(237,235,247,${sh.life})`);
+      grad.addColorStop(1, 'rgba(237,235,247,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(sh.x - sh.vx*14, sh.y - sh.vy*14);
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+
+  /* ---------------- astrolabe generation ---------------- */
+  function buildAstrolabe(spokesEl, starsEl, seed){
+    let rnd = mulberry32(seed);
+    let spokesHTML = '';
+    for(let i=0;i<24;i++){
+      const angle = (i/24) * Math.PI*2;
+      const inner = 112, outer = 188;
+      const x1 = 200 + Math.cos(angle)*inner, y1 = 200 + Math.sin(angle)*inner;
+      const x2 = 200 + Math.cos(angle)*outer, y2 = 200 + Math.sin(angle)*outer;
+      spokesHTML += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    }
+    if(spokesEl) spokesEl.innerHTML = spokesHTML;
+
+    const n = 9 + Math.floor(rnd()*4);
+    let pts = [];
+    for(let i=0;i<n;i++){
+      const angle = rnd()*Math.PI*2;
+      const radius = 40 + rnd()*140;
+      pts.push([200 + Math.cos(angle)*radius, 200 + Math.sin(angle)*radius]);
+    }
+    let starsHTML = '';
+    for(let i=0;i<pts.length-1;i++){
+      if(rnd() < 0.55){
+        starsHTML += `<line x1="${pts[i][0].toFixed(1)}" y1="${pts[i][1].toFixed(1)}" x2="${pts[i+1][0].toFixed(1)}" y2="${pts[i+1][1].toFixed(1)}" stroke="#E8B34E" stroke-opacity="0.35" stroke-width="1"/>`;
+      }
+    }
+    for(const [x,y] of pts){
+      const r = 1.6 + rnd()*2.2;
+      starsHTML += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="#E8B34E" fill-opacity="${(0.6+rnd()*0.4).toFixed(2)}"/>`;
+    }
+    if(starsEl) starsEl.innerHTML = starsHTML;
+  }
+  function mulberry32(a){
+    return function(){
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  buildAstrolabe(document.getElementById('spokes'), document.getElementById('starPoints'), 42);
+
+  // subtle mouse tilt on hero astrolabe
+  const astrolabeEl = document.getElementById('astrolabe');
+  if(astrolabeEl && !reduceMotion){
+    window.addEventListener('mousemove', (e)=>{
+      const nx = (e.clientX / window.innerWidth - 0.5);
+      const ny = (e.clientY / window.innerHeight - 0.5);
+      astrolabeEl.style.transform = `rotateY(${nx*10}deg) rotateX(${-ny*10}deg)`;
+    });
+  }
+
+  /* ---------------- atlas cards ---------------- */
+  const atlasData = [
+    {name:'Lyra Winter', meta:'Reykjavík · 03:14', mood:'distant · luminous · patient', seed:7},
+    {name:'Amara Solis', meta:'Marrakech · 19:47', mood:'warm · restless · bright', seed:19},
+    {name:'Kai Vireo', meta:'Osaka · 05:02', mood:'quiet · exact · early', seed:33},
+    {name:'Noor Delacroix', meta:'Casablanca · 23:58', mood:'deep · old · steady', seed:51},
+  ];
+  const atlasGrid = document.getElementById('atlasGrid');
+  atlasData.forEach(d=>{
+    const card = document.createElement('div');
+    card.className = 'atlas-card';
+    card.innerHTML = `
+      <svg viewBox="0 0 400 400"><g class="card-stars"></g></svg>
+      <div class="atlas-name">${d.name}</div>
+      <div class="atlas-meta mono">${d.meta}</div>
+      <div class="atlas-mood">${d.mood}</div>
+    `;
+    atlasGrid.appendChild(card);
+    buildAstrolabe(null, card.querySelector('.card-stars'), d.seed);
+  });
+
+  /* ---------------- stat counters ---------------- */
+  function animateCount(el, target, suffix, dur){
+    const start = performance.now();
+    function tick(now){
+      const p = Math.min((now-start)/dur, 1);
+      const eased = 1 - Math.pow(1-p, 3);
+      el.textContent = Math.floor(eased*target).toLocaleString() + suffix;
+      if(p < 1) requestAnimationFrame(tick);
+      else el.textContent = target.toLocaleString() + suffix;
+    }
+    requestAnimationFrame(tick);
+  }
+  animateCount(document.getElementById('statSkies'), 214000, '+', 1600);
+  animateCount(document.getElementById('statCountries'), 58, '', 1200);
+  animateCount(document.getElementById('statTime'), 90, 's', 1000);
+
+  /* ---------------- ritual step-line draw on page view ---------------- */
+  function drawRitualLines(){
+    document.querySelectorAll('.step-line path.draw').forEach(p=>p.classList.add('is-in'));
+  }
+
+  /* ---------------- page navigation with warp transition ---------------- */
+  const pages = document.querySelectorAll('.page');
+  const dotItems = document.querySelectorAll('.dotnav-item');
+  const overlay = document.getElementById('warpOverlay');
+  let current = 'home';
+  let animating = false;
+
+  function goTo(target){
+    if(target === current || animating) return;
+    animating = true;
+    const from = document.getElementById(current);
+    const to = document.getElementById(target);
+
+    overlay.classList.add('firing');
+    from.classList.add('leaving');
+
+    setTimeout(()=>{
+      from.classList.remove('active','leaving');
+      to.classList.add('active','entering');
+      if(target === 'ritual') drawRitualLines();
+
+      dotItems.forEach(d=> d.classList.toggle('active', d.dataset.goto === target));
+      current = target;
+
+      setTimeout(()=>{
+        to.classList.remove('entering');
+        overlay.classList.remove('firing');
+        animating = false;
+      }, 620);
+    }, 360);
+  }
+
+  document.querySelectorAll('[data-goto]').forEach(el=>{
+    el.addEventListener('click', ()=> goTo(el.dataset.goto));
+  });
+
+  /* ---------------- begin page demo ---------------- */
+  const generateBtn = document.getElementById('generateBtn');
+  const readingOutput = document.getElementById('readingOutput');
+  const templates = [
+    "{name}, your sky leans toward quiet resolve — a chart built for steady hands.",
+    "{name}, the pattern above you is wide and unhurried, built for the long approach.",
+    "{name}, there's a bright cluster near your horizon — something arriving, not leaving.",
+    "{name}, your chart holds more space than lines. That's rare, and worth keeping."
+  ];
+  function runReading(){
+    const name = (document.getElementById('fName').value || 'Friend').trim();
+    const text = templates[Math.floor(Math.random()*templates.length)].replace('{name}', name);
+    let i = 0;
+    readingOutput.textContent = '';
+    const iv = setInterval(()=>{
+      readingOutput.textContent = text.slice(0, i+1);
+      i++;
+      if(i >= text.length) clearInterval(iv);
+    }, 22);
+  }
+  generateBtn.addEventListener('click', runReading);
+</script>
+
+</body>
+</html>
